@@ -1,0 +1,144 @@
+#!/usr/bin/python3
+"""Cloche display defaults for GNOME: full RGB range on every monitor.
+
+GNOME already treats displays as sRGB by default (colour mode "default"), so
+only the RGB range needs a nudge. Mutter 49+ exposes it as the "rgb-range"
+monitor property of org.gnome.Mutter.DisplayConfig, with no setting in GNOME
+Settings. This runs for the whole session: at login and whenever monitors
+change, each monitor still on "auto" is set to "full".
+
+The change is applied as a temporary configuration: a persistent one would
+make GNOME Shell ask "Keep these display settings?" and revert it. GNOME
+Settings leaves the RGB range alone when it saves a layout, so it stays full
+for the session, and this sets it again at the next login. A monitor with
+<rgbrange>limited</rgbrange> or <rgbrange>full</rgbrange> in
+~/.config/monitors.xml is left as it is. Outputs without the property
+(laptop panels) are ignored by mutter. On older mutter (no "rgb-range"), this
+does nothing.
+"""
+
+import sys
+
+from gi.repository import Gio, GLib
+
+BUS_NAME = "org.gnome.Mutter.DisplayConfig"
+OBJECT_PATH = "/org/gnome/Mutter/DisplayConfig"
+
+RGB_AUTO = 1
+RGB_FULL = 2
+METHOD_TEMPORARY = 1
+
+# Per monitor spec (connector, vendor, product, serial):
+# "pending" after we applied full, "ok" once it reads full, "failed" if it
+# still read auto right after we applied it (then we stop trying).
+state = {}
+timer_id = 0
+loop = GLib.MainLoop()
+
+
+def log(msg):
+    print(f"cloche-display-defaults-gnome: {msg}", file=sys.stderr, flush=True)
+
+
+def apply_full(proxy):
+    serial, monitors, logical_monitors, properties = proxy.call_sync(
+        "GetCurrentState", None, Gio.DBusCallFlags.NONE, -1, None
+    ).unpack()
+
+    current = {}  # spec -> (mode id, monitor properties)
+    for spec, modes, props in monitors:
+        if props.get("is-for-lease"):
+            return  # leave VR/leased setups alone
+        mode_id = next((m[0] for m in modes if m[6].get("is-current")), None)
+        current[tuple(spec)] = (mode_id, props)
+
+    for spec in list(state):
+        if spec not in current:
+            del state[spec]  # unplugged: try again if it comes back
+
+    if current and not any("rgb-range" in p for _, p in current.values()):
+        log("mutter has no RGB range control (needs 49 or later), exiting")
+        loop.quit()
+        return
+
+    targets = []
+    for _, _, _, _, _, specs, _ in logical_monitors:
+        for spec in map(tuple, specs):
+            mode_id, props = current.get(spec, (None, {}))
+            rgb = props.get("rgb-range")
+            status = state.get(spec)
+            if rgb == RGB_FULL:
+                state[spec] = "ok"
+            elif rgb == RGB_AUTO:
+                if status == "pending":
+                    state[spec] = "failed"
+                    log(f"{spec[0]}: RGB range stayed on auto, giving up")
+                elif status != "failed":
+                    targets.append(spec)
+    if not targets:
+        return
+
+    config = []
+    for x, y, scale, transform, primary, specs, _ in logical_monitors:
+        mons = []
+        for spec in map(tuple, specs):
+            mode_id, props = current.get(spec, (None, {}))
+            if mode_id is None:
+                return  # inconsistent state; wait for the next change
+            mon_props = {}
+            if "color-mode" in props:
+                mon_props["color-mode"] = GLib.Variant("u", props["color-mode"])
+            if props.get("is-underscanning"):
+                mon_props["underscanning"] = GLib.Variant("b", True)
+            rgb = RGB_FULL if spec in targets else props.get("rgb-range", 0)
+            if rgb:
+                mon_props["rgb-range"] = GLib.Variant("u", rgb)
+            mons.append((spec[0], mode_id, mon_props))
+        config.append((x, y, scale, transform, primary, mons))
+
+    global_props = {}
+    if properties.get("supports-changing-layout-mode") and "layout-mode" in properties:
+        global_props["layout-mode"] = GLib.Variant("u", properties["layout-mode"])
+
+    proxy.call_sync(
+        "ApplyMonitorsConfig",
+        GLib.Variant("(uua(iiduba(ssa{sv}))a{sv})",
+                     (serial, METHOD_TEMPORARY, config, global_props)),
+        Gio.DBusCallFlags.NONE, -1, None,
+    )
+    for spec in targets:
+        state[spec] = "pending"
+    log("RGB range set to full on " + ", ".join(s[0] for s in targets))
+
+
+def run(proxy):
+    global timer_id
+    timer_id = 0
+    try:
+        apply_full(proxy)
+    except GLib.Error as e:
+        log(f"could not apply: {e.message}")
+    return GLib.SOURCE_REMOVE
+
+
+def schedule(proxy, delay_ms=1000):
+    # Monitor changes arrive in bursts: act once things settle.
+    global timer_id
+    if timer_id:
+        GLib.source_remove(timer_id)
+    timer_id = GLib.timeout_add(delay_ms, run, proxy)
+
+
+def main():
+    proxy = Gio.DBusProxy.new_for_bus_sync(
+        Gio.BusType.SESSION, Gio.DBusProxyFlags.DO_NOT_LOAD_PROPERTIES, None,
+        BUS_NAME, OBJECT_PATH, BUS_NAME, None,
+    )
+    proxy.connect("g-signal", lambda p, sender, name, params:
+                  name == "MonitorsChanged" and schedule(p))
+    schedule(proxy, 2000)
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

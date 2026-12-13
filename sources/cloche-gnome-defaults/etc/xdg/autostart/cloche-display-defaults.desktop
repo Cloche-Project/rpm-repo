@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cloche Display Defaults
+Comment=Full RGB range on every monitor
+Exec=/usr/libexec/cloche-display-defaults-gnome
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
