@@ -9,6 +9,7 @@ BuildArch:      noarch
 Requires:       plasma-desktop
 Requires:       konsole
 Requires:       /usr/bin/kscreen-doctor
+Requires:       python3
 Requires:       plasma-applet-appgrid
 Requires:       cloche-common
 Requires:       cloche-wallpapers-1
@@ -18,7 +19,8 @@ Requires:       redhat-mono-fonts
 
 %description
 System-wide KDE Plasma settings and Konsole configuration for Cloche.
-Also sets every new monitor to full RGB range and the sRGB colour profile at login.
+Also sets every new monitor at login to full RGB range and to an ICC profile,
+made from its EDID, that gives colours like the Steam Deck's (gamescope).
 
 %prep
 %setup -q
@@ -41,6 +43,7 @@ install -Dm644 etc/xdg/kscreenlockerrc                     %{buildroot}/etc/xdg/
 install -Dm644 etc/xdg/autostart/cloche-display-defaults.desktop \
     %{buildroot}/etc/xdg/autostart/cloche-display-defaults.desktop
 install -Dm755 usr/libexec/cloche-display-defaults         %{buildroot}%{_libexecdir}/cloche-display-defaults
+install -Dm755 usr/libexec/cloche-vibrant-icc              %{buildroot}%{_libexecdir}/cloche-vibrant-icc
 
 %files
 %dir /etc/skel/.config
@@ -59,3 +62,4 @@ install -Dm755 usr/libexec/cloche-display-defaults         %{buildroot}%{_libexe
 /etc/xdg/kscreenlockerrc
 /etc/xdg/autostart/cloche-display-defaults.desktop
 %{_libexecdir}/cloche-display-defaults
+%{_libexecdir}/cloche-vibrant-icc

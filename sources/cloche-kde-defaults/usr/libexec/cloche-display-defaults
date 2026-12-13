@@ -1,17 +1,41 @@
 #!/usr/bin/bash
-# Cloche display defaults for Plasma: full RGB range and the sRGB colour profile.
+# Cloche display defaults for Plasma: full RGB range, and colours like the
+# Steam Deck's (gamescope's SDR colour boost) through a generated ICC profile.
 #
-# Runs at login. Each monitor is set once, the first time it is seen, and then recorded
-# by its KWin output UUID: a later change in System Settings is kept, not undone.
-# Panels with no RGB range control (laptop eDP, RgbRange "unknown") only get sRGB.
-# To apply again to every monitor, delete the state file and log in again.
+# Runs at login. Each monitor is set once, the first time it is seen, and then
+# recorded by its KWin output UUID: a later change in System Settings is kept.
+#   - RGB range: full, where the output has the control (not on laptop panels).
+#   - Colour: an ICC profile made from the monitor's EDID by cloche-vibrant-icc,
+#     with colour profile source ICC. Without usable EDID primaries, or on KWin
+#     older than 6.7 (ICC code not checked there), the source is sRGB instead.
+# Safety: a monitor is marked before its ICC profile is applied. If the session
+# dies in between (KWin failing on the profile), the next login gives that
+# monitor sRGB and never tries the profile again.
+# To apply again to every monitor, delete the state files and log in again.
 set -u
 
 command -v kscreen-doctor >/dev/null || exit 0
 
-state="${XDG_STATE_HOME:-$HOME/.local/state}/cloche/display-defaults"
-mkdir -p "${state%/*}"
-touch "$state"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/cloche"
+state="$state_dir/display-defaults-v2"
+pending="$state_dir/display-defaults-v2.pending"
+no_icc="$state_dir/display-defaults-v2.no-icc"
+icc_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icc"
+mkdir -p "$state_dir"
+touch "$state" "$no_icc"
+
+# A profile that was being applied when the last session ended is not retried.
+if [ -s "$pending" ]; then
+    cat "$pending" >>"$no_icc"
+    rm -f "$pending"
+fi
+
+icc_ok=0
+kwin_version=$(kwin_wayland --version 2>/dev/null | awk '{print $2}')
+if [ -n "$kwin_version" ] && command -v python3 >/dev/null &&
+    [ "$(printf '%s\n' 6.7 "$kwin_version" | sort -V | head -1)" = 6.7 ]; then
+    icc_ok=1
+fi
 
 # KWin may still be bringing outputs up right after login.
 out=""
@@ -22,15 +46,45 @@ for _ in 1 2 3 4 5; do
 done
 [ -n "$out" ] || exit 0
 
-args=()
-ids=()
+edid_of() {
+    local f
+    for f in /sys/class/drm/card*-"$1"/edid; do
+        # sysfs reports size 0, so read it to see if there is an EDID.
+        [ "$(head -c 128 "$f" 2>/dev/null | wc -c)" = 128 ] && { echo "$f"; return 0; }
+    done
+    return 1
+}
+
+apply() {
+    local name=$1 id=$2 rgb=$3 args=() edid icc
+    [ -n "$rgb" ] && [ "$rgb" != unknown ] && args+=("output.$name.rgbrange.full")
+
+    if [ "$icc_ok" = 1 ] && ! grep -qxF "$id" "$no_icc" && edid=$(edid_of "$name"); then
+        mkdir -p "$icc_dir"
+        icc="$icc_dir/cloche-vibrant-$(md5sum "$edid" | cut -c1-12).icc"
+        if [ -s "$icc" ] || /usr/libexec/cloche-vibrant-icc "$edid" "$icc" 2>/dev/null; then
+            echo "$id" >"$pending"
+            if timeout 30 kscreen-doctor "${args[@]}" "output.$name.iccprofile.$icc" \
+                "output.$name.colorProfileSource.ICC" >/dev/null 2>&1; then
+                rm -f "$pending"
+                echo "$id" >>"$state"
+                return
+            fi
+            rm -f "$pending"
+            echo "$id" >>"$no_icc"
+        fi
+    fi
+
+    args+=("output.$name.colorProfileSource.sRGB")
+    timeout 30 kscreen-doctor "${args[@]}" >/dev/null 2>&1 && echo "$id" >>"$state"
+}
+
+todo=()
 flush() {
     [ -n "$name" ] || return 0
     [ "$connected" = 1 ] && [ "$enabled" = 1 ] || return 0
     grep -qxF "$id" "$state" && return 0
-    args+=("output.$name.colorProfileSource.sRGB")
-    [ -n "$rgb" ] && [ "$rgb" != unknown ] && args+=("output.$name.rgbrange.full")
-    ids+=("$id")
+    todo+=("$name|$id|$rgb")
 }
 
 name="" id="" connected=0 enabled=0 rgb=""
@@ -49,5 +103,7 @@ while IFS= read -r line; do
 done <<<"$out"
 flush
 
-[ ${#args[@]} -gt 0 ] || exit 0
-kscreen-doctor "${args[@]}" >/dev/null 2>&1 && printf '%s\n' "${ids[@]}" >>"$state"
+for item in "${todo[@]}"; do
+    IFS='|' read -r name id rgb <<<"$item"
+    apply "$name" "$id" "$rgb"
+done

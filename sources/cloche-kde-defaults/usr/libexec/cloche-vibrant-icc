@@ -1,0 +1,271 @@
+#!/usr/bin/python3
+"""Write an ICC display profile that makes KWin show colours the way the
+Steam Deck's gamescope does: sRGB content gets a saturation boost.
+
+    cloche-vibrant-icc EDID_FILE OUT.icc [WIDENESS]
+
+gamescope's "SDR gamut wideness" (Steam's colour slider; 0.5 by default)
+treats sRGB content as a wider gamut and maps it to the panel, with a soft
+roll-off for already saturated colours (src/color_helpers.cpp,
+buildSDRColorimetry and calcColorTransform). This rebuilds that transform
+from the monitor's EDID primaries and stores it as a 3D LUT (lut16) in the
+BToA0 and BToA1 tags, which KWin applies on the GPU when the output's colour profile
+source is ICC.
+
+The profile declares sRGB colorants on purpose: KWin then hands sRGB content
+to the LUT untouched, and the LUT does the gamut work. It is only meant for
+KWin, not as a measurement of the display.
+"""
+
+import struct
+import sys
+import time
+
+GRID = 33
+
+
+# --- small 3x3 linear algebra -------------------------------------------
+
+def mat_mul(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(3)) for c in range(3)] for r in range(3)]
+
+
+def mat_vec(m, v):
+    return [m[r][0] * v[0] + m[r][1] * v[1] + m[r][2] * v[2] for r in range(3)]
+
+
+def mat_inv(m):
+    a, b, c = m[0]
+    d, e, f = m[1]
+    g, h, i = m[2]
+    co = [e * i - f * h, -(d * i - f * g), d * h - e * g]
+    det = a * co[0] + b * co[1] + c * co[2]
+    return [
+        [co[0] / det, -(b * i - c * h) / det, (b * f - c * e) / det],
+        [co[1] / det, (a * i - c * g) / det, -(a * f - c * d) / det],
+        [co[2] / det, -(a * h - b * g) / det, (a * e - b * d) / det],
+    ]
+
+
+def xy_to_xyz(x, y):
+    return [x / y, 1.0, (1 - x - y) / y]
+
+
+def rgb_to_xyz(prim, white):
+    cols = [xy_to_xyz(*p) for p in prim]
+    m = [[cols[c][r] for c in range(3)] for r in range(3)]
+    s = mat_vec(mat_inv(m), xy_to_xyz(*white))
+    return [[m[r][c] * s[c] for c in range(3)] for r in range(3)]
+
+
+BRADFORD = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]]
+
+
+def adaptation(src_white_xyz, dst_white_xyz):
+    s = mat_vec(BRADFORD, src_white_xyz)
+    d = mat_vec(BRADFORD, dst_white_xyz)
+    scale = [[d[0] / s[0], 0, 0], [0, d[1] / s[1], 0], [0, 0, d[2] / s[2]]]
+    return mat_mul(mat_inv(BRADFORD), mat_mul(scale, BRADFORD))
+
+
+# --- EDID -----------------------------------------------------------------
+
+SRGB = ((0.640, 0.330), (0.300, 0.600), (0.150, 0.060))
+D65 = (0.3127, 0.3290)
+D50_XYZ = [0.9642, 1.0, 0.8249]
+
+
+def edid_colorimetry(edid):
+    """Primaries and white from the EDID base block, or None if unusable."""
+    if len(edid) < 128 or edid[:8] != b"\x00\xff\xff\xff\xff\xff\xff\x00":
+        return None
+    lo1, lo2 = edid[25], edid[26]
+
+    def v(hi, shift, lo):
+        return ((hi << 2) | ((lo >> shift) & 3)) / 1024
+
+    r = (v(edid[27], 6, lo1), v(edid[28], 4, lo1))
+    g = (v(edid[29], 2, lo1), v(edid[30], 0, lo1))
+    b = (v(edid[31], 6, lo2), v(edid[32], 4, lo2))
+    w = (v(edid[33], 2, lo2), v(edid[34], 0, lo2))
+    pts = (r, g, b, w)
+    if any(x <= 0 or y <= 0 or x + y >= 1 for x, y in pts):
+        return None
+    # The triangle must have some area and contain the white point.
+    area = (g[0] - r[0]) * (b[1] - r[1]) - (b[0] - r[0]) * (g[1] - r[1])
+    if abs(area) < 0.01:
+        return None
+    return (r, g, b), w
+
+
+def edid_name(edid):
+    for i in range(54, 126, 18):
+        if edid[i:i + 3] == b"\x00\x00\x00" and edid[i + 3] == 0xFC:
+            return edid[i + 5:i + 18].split(b"\n")[0].decode("ascii", "replace").strip()
+    return ""
+
+
+# --- gamescope's SDR mapping ---------------------------------------------
+
+WIDE_GENERIC = ((0.6825, 0.3165), (0.241, 0.719), (0.138, 0.050))
+
+
+def lerp_prim(a, b, t):
+    return tuple((a[i][0] + (b[i][0] - a[i][0]) * t, a[i][1] + (b[i][1] - a[i][1]) * t) for i in range(3))
+
+
+def lerp_map(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(4))
+
+
+def gamescope_mapping(native, white, wideness):
+    """(content primaries, (minSat, maxSat, amountMin, amountMax))."""
+    smooth = (0.7, 1.0, 0.0, 1.0)
+    partial = (0.7, 1.0, 0.0, 0.25)
+    if native[0][0] > 0.650 and native[0][1] < 0.320:  # BIsWideGamut
+        return lerp_prim(SRGB, native, wideness), (0.7, 1.0, 0.0, 0.0)
+    if wideness < 0.5:
+        return lerp_prim(native, WIDE_GENERIC, wideness / 0.5), smooth
+    return WIDE_GENERIC, lerp_map(smooth, partial, (wideness - 0.5) / 0.5)
+
+
+def cfit(x, a, b, c, d):
+    t = (x - a) / (b - a) if b != a else 0.0
+    t = min(max(t, 0.0), 1.0)
+    return c + (d - c) * t
+
+
+# --- ICC writing ------------------------------------------------------------
+
+def s15(x):
+    return struct.pack(">i", int(round(x * 65536)))
+
+
+def pad4(b):
+    return b + b"\x00" * (-len(b) % 4)
+
+
+def tag_xyz(xyz):
+    return b"XYZ \x00\x00\x00\x00" + b"".join(s15(v) for v in xyz)
+
+
+def tag_mluc(text):
+    s = text.encode("utf-16-be")
+    return b"mluc\x00\x00\x00\x00" + struct.pack(">II", 1, 12) + b"enUS" + struct.pack(">II", len(s), 28) + s
+
+
+def tag_sf32(m):
+    return b"sf32\x00\x00\x00\x00" + b"".join(s15(v) for row in m for v in row)
+
+
+def curve_para_gamma(g):
+    return pad4(b"para\x00\x00\x00\x00" + struct.pack(">HH", 0, 0) + s15(g))
+
+
+def curve_identity():
+    return b"curv\x00\x00\x00\x00" + struct.pack(">I", 0)
+
+
+def tag_lut16(matrix, in_gamma, clut):
+    """lut16 (mft2): matrix -> input curves (gamma) -> CLUT -> output curves (identity).
+
+    KWin 6.8 reads BToA tags through lcms and then asks lcms for the raw tag
+    again. lcms can only write an mBA tag back when it starts with B curves,
+    and KWin's shader cannot take B curves after its own PCS scaling, so an
+    mBA profile either is refused or crashes KWin. lut16 fits both. The
+    matrix reads PCS XYZ in the ICC encoding (XYZ * 32768/65535), as KWin and
+    lcms feed it.
+    """
+    pcs = 65535 / 32768
+    n_in, n_out = 4096, 2
+    head = b"mft2\x00\x00\x00\x00" + bytes([3, 3, GRID, 0])
+    head += b"".join(s15(matrix[r][c] * pcs) for r in range(3) for c in range(3))
+    head += struct.pack(">HH", n_in, n_out)
+    curve = b"".join(struct.pack(">H", int(round((i / (n_in - 1)) ** in_gamma * 65535))) for i in range(n_in))
+    out_curve = struct.pack(">HH", 0, 65535)
+    table = b"".join(struct.pack(">H", v) for v in clut)
+    return head + curve * 3 + table + out_curve * 3
+
+
+def build_profile(tags):
+    count = len(tags)
+    offset = 128 + 4 + 12 * count
+    table = b""
+    body = b""
+    for sig, data in tags:
+        data = pad4(data)
+        table += sig.encode() + struct.pack(">II", offset + len(body), len(data))
+        body += data
+    size = offset + len(body)
+    t = time.gmtime()
+    header = struct.pack(">I", size) + b"\x00\x00\x00\x00" + struct.pack(">I", 0x04300000)
+    header += b"mntrRGB XYZ " + struct.pack(">6H", t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec)
+    header += b"acsp" + b"\x00" * 4 + b"\x00" * 4 + b"\x00" * 8 + b"\x00" * 8 + struct.pack(">I", 1)
+    header += b"".join(s15(v) for v in D50_XYZ) + b"\x00" * 4 + b"\x00" * 16
+    header += b"\x00" * (128 - len(header))
+    return header + struct.pack(">I", count) + table + body
+
+
+def make(edid, wideness):
+    colorimetry = edid_colorimetry(edid)
+    if colorimetry is None:
+        raise SystemExit("EDID has no usable colour primaries")
+    native, native_white = colorimetry
+
+    content, (min_sat, max_sat, amt_min, amt_max) = gamescope_mapping(native, native_white, wideness)
+    native_to_xyz = rgb_to_xyz(native, native_white)
+    dest_from_source = mat_mul(mat_inv(native_to_xyz), rgb_to_xyz(content, native_white))
+
+    clut = []
+    for i in range(GRID):
+        for j in range(GRID):
+            for k in range(GRID):
+                enc = (i / (GRID - 1), j / (GRID - 1), k / (GRID - 1))
+                lin = [c ** 2.2 for c in enc]
+                dest = mat_vec(dest_from_source, lin)
+                mx, mn = max(lin), min(lin)
+                sat = (mx - mn) / mx if mx > 0 else 0.0
+                amount = cfit(sat, min_sat, max_sat, amt_min, amt_max)
+                dest = [dest[c] * (1 - amount) + lin[c] * amount for c in range(3)]
+                for c in range(3):
+                    v = min(max(dest[c], 0.0), 1.0) ** (1 / 2.2)
+                    clut.append(int(round(v * 65535)))
+
+    # Declared colorants: sRGB, D65, stored D50-adapted with a chad tag.
+    d65_xyz = xy_to_xyz(*D65)
+    chad = adaptation(d65_xyz, D50_XYZ)
+    srgb_d50 = mat_mul(chad, rgb_to_xyz(SRGB, D65))
+    xyz_d50_to_srgb = mat_inv(srgb_d50)
+
+    btoa = tag_lut16(xyz_d50_to_srgb, 1 / 2.2, clut)
+    name = edid_name(edid) or "display"
+    tags = [
+        ("desc", tag_mluc(f"Cloche Vibrant ({name})")),
+        ("cprt", tag_mluc("No copyright, use freely")),
+        ("wtpt", tag_xyz(D50_XYZ)),
+        ("chad", tag_sf32(chad)),
+        ("rXYZ", tag_xyz([srgb_d50[r][0] for r in range(3)])),
+        ("gXYZ", tag_xyz([srgb_d50[r][1] for r in range(3)])),
+        ("bXYZ", tag_xyz([srgb_d50[r][2] for r in range(3)])),
+        ("rTRC", curve_para_gamma(2.2)),
+        ("gTRC", curve_para_gamma(2.2)),
+        ("bTRC", curve_para_gamma(2.2)),
+        ("B2A0", btoa),
+        ("B2A1", btoa),
+    ]
+    return build_profile(tags)
+
+
+def main():
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit(__doc__.strip().splitlines()[3])
+    with open(sys.argv[1], "rb") as f:
+        edid = f.read()
+    wideness = float(sys.argv[3]) if len(sys.argv) == 4 else 0.5
+    data = make(edid, min(max(wideness, 0.0), 1.0))
+    with open(sys.argv[2], "wb") as f:
+        f.write(data)
+
+
+if __name__ == "__main__":
+    main()
