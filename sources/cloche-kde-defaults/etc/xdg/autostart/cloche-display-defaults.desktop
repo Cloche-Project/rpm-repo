@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cloche Display Defaults
+Comment=Full RGB range and sRGB colour profile on every new monitor
+Exec=/usr/libexec/cloche-display-defaults
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

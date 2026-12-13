@@ -1,0 +1,53 @@
+#!/usr/bin/bash
+# Cloche display defaults for Plasma: full RGB range and the sRGB colour profile.
+#
+# Runs at login. Each monitor is set once, the first time it is seen, and then recorded
+# by its KWin output UUID: a later change in System Settings is kept, not undone.
+# Panels with no RGB range control (laptop eDP, RgbRange "unknown") only get sRGB.
+# To apply again to every monitor, delete the state file and log in again.
+set -u
+
+command -v kscreen-doctor >/dev/null || exit 0
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/cloche/display-defaults"
+mkdir -p "${state%/*}"
+touch "$state"
+
+# KWin may still be bringing outputs up right after login.
+out=""
+for _ in 1 2 3 4 5; do
+    out=$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+    grep -q '^Output:' <<<"$out" && break
+    sleep 1
+done
+[ -n "$out" ] || exit 0
+
+args=()
+ids=()
+flush() {
+    [ -n "$name" ] || return 0
+    [ "$connected" = 1 ] && [ "$enabled" = 1 ] || return 0
+    grep -qxF "$id" "$state" && return 0
+    args+=("output.$name.colorProfileSource.sRGB")
+    [ -n "$rgb" ] && [ "$rgb" != unknown ] && args+=("output.$name.rgbrange.full")
+    ids+=("$id")
+}
+
+name="" id="" connected=0 enabled=0 rgb=""
+while IFS= read -r line; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+        Output:*)
+            flush
+            read -r _ _ name id <<<"$line"
+            id="${id:-$name}"
+            connected=0 enabled=0 rgb="" ;;
+        connected) connected=1 ;;
+        enabled) enabled=1 ;;
+        RgbRange:*) rgb="${line#RgbRange: }" ;;
+    esac
+done <<<"$out"
+flush
+
+[ ${#args[@]} -gt 0 ] || exit 0
+kscreen-doctor "${args[@]}" >/dev/null 2>&1 && printf '%s\n' "${ids[@]}" >>"$state"

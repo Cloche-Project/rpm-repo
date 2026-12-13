@@ -8,6 +8,7 @@ Source0:        %{name}-%{version}.tar.gz
 BuildArch:      noarch
 Requires:       plasma-desktop
 Requires:       konsole
+Requires:       /usr/bin/kscreen-doctor
 Requires:       plasma-applet-appgrid
 Requires:       cloche-common
 Requires:       cloche-wallpapers-1
@@ -17,6 +18,7 @@ Requires:       redhat-mono-fonts
 
 %description
 System-wide KDE Plasma settings and Konsole configuration for Cloche.
+Also sets every new monitor to full RGB range and the sRGB colour profile at login.
 
 %prep
 %setup -q
@@ -36,6 +38,9 @@ install -Dm644 etc/skel/.local/share/konsole/WhiteOnBlack.colorscheme \
     %{buildroot}/etc/skel/.local/share/konsole/WhiteOnBlack.colorscheme
 install -Dm644 etc/xdg/kdeglobals                          %{buildroot}/etc/xdg/kdeglobals
 install -Dm644 etc/xdg/kscreenlockerrc                     %{buildroot}/etc/xdg/kscreenlockerrc
+install -Dm644 etc/xdg/autostart/cloche-display-defaults.desktop \
+    %{buildroot}/etc/xdg/autostart/cloche-display-defaults.desktop
+install -Dm755 usr/libexec/cloche-display-defaults         %{buildroot}%{_libexecdir}/cloche-display-defaults
 
 %files
 %dir /etc/skel/.config
@@ -52,3 +57,5 @@ install -Dm644 etc/xdg/kscreenlockerrc                     %{buildroot}/etc/xdg/
 %dir /etc/xdg
 /etc/xdg/kdeglobals
 /etc/xdg/kscreenlockerrc
+/etc/xdg/autostart/cloche-display-defaults.desktop
+%{_libexecdir}/cloche-display-defaults
