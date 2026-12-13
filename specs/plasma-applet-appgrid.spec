@@ -2,7 +2,7 @@
 # Version is rewritten by the build-publish-appgrid.yml pipeline (see
 # versions/appgrid) before building; the value here is just the last one.
 Name:           plasma-applet-appgrid
-Version:        1.9.6
+Version:        1.9.7
 # The workflow passes --define "abi_tag lpX.Y.Z" (the libplasma it built
 # against) so an ABI-only rebuild sorts newer than the previous build.
 Release:        1%{?abi_tag:.%{abi_tag}}%{?dist}
