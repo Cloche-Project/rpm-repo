@@ -44,6 +44,8 @@ install -Dm644 etc/xdg/autostart/cloche-display-defaults.desktop \
     %{buildroot}/etc/xdg/autostart/cloche-display-defaults.desktop
 install -Dm755 usr/libexec/cloche-display-defaults         %{buildroot}%{_libexecdir}/cloche-display-defaults
 install -Dm755 usr/libexec/cloche-vibrant-icc              %{buildroot}%{_libexecdir}/cloche-vibrant-icc
+install -Dm644 usr/share/plasma/plasma-welcome/intro-customization.desktop \
+    %{buildroot}%{_datadir}/plasma/plasma-welcome/intro-customization.desktop
 
 %files
 %dir /etc/skel/.config
@@ -63,3 +65,4 @@ install -Dm755 usr/libexec/cloche-vibrant-icc              %{buildroot}%{_libexe
 /etc/xdg/autostart/cloche-display-defaults.desktop
 %{_libexecdir}/cloche-display-defaults
 %{_libexecdir}/cloche-vibrant-icc
+%{_datadir}/plasma/plasma-welcome/intro-customization.desktop

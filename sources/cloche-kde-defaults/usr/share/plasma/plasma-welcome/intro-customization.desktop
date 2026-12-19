@@ -1,0 +1,20 @@
+[Desktop Entry]
+# Read by plasma-welcome (Welcome Center): replaces the distro text and image on its first page.
+# Takes the place of Fedora's plasma-welcome-fedora, which the Cloche Plasma recipes leave out.
+Type=Application
+
+# First paragraph of the Welcome page
+Name=Welcome to Cloche!
+Name[pt_BR]=Bem-vindo ao Cloche!
+Name[es]=¡Bienvenido a Cloche!
+
+# Image on the Welcome page (shipped by cloche-common)
+Icon=file:///usr/share/icons/breeze/places/cloche-symbolic-current.svg
+
+# Caption under the image
+Comment=Thanks for choosing Cloche.
+Comment[pt_BR]=Obrigado por escolher o Cloche.
+Comment[es]=Gracias por elegir Cloche.
+
+# Opened when the image is clicked
+URL=https://github.com/cloche-project
