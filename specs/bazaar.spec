@@ -68,18 +68,19 @@ application metadata browsing, developer support links, and fast search.
 %license COPYING
 %doc README.md
 %{_bindir}/bazaar
-%{_bindir}/bazaar-dl-worker
-%{_bindir}/bazaar-refresh-worker
+# Helpers change between releases (0.9 replaced bazaar-refresh-worker with bazaar-daemon), and libbge
+# dropped the version from its file names in 0.9: globs keep the daily rebuild from breaking on that.
+%{_bindir}/bazaar-*
 %{_bindir}/bge-demo
-%{_libdir}/libbge-0.8.1.so
-%{_libdir}/pkgconfig/bge-0.8.1.pc
+%{_libdir}/libbge*.so*
+%{_libdir}/pkgconfig/bge*.pc
 %{_includedir}/bge/
 %{_datadir}/applications/io.github.kolunmi.Bazaar.desktop
 %{_datadir}/metainfo/io.github.kolunmi.Bazaar.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/io.github.kolunmi.Bazaar.svg
 %{_datadir}/icons/hicolor/symbolic/apps/io.github.kolunmi.Bazaar-symbolic.svg
 %{_datadir}/glib-2.0/schemas/io.github.kolunmi.Bazaar.gschema.xml
-%{_datadir}/dbus-1/services/io.github.kolunmi.Bazaar.service
+%{_datadir}/dbus-1/services/io.github.kolunmi.Bazaar*.service
 %{_datadir}/gnome-shell/search-providers/io.github.kolunmi.Bazaar.search-provider.ini
 %{_userunitdir}/io.github.kolunmi.Bazaar.service
 

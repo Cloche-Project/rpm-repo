@@ -72,13 +72,14 @@ jobs:
             image:    fedora:45
             setup:    ""
             optional: false
-          # Fedora 44 stays while machines still on Cloche 44 read cloche/44/
+          # Fedora 44 stays while machines still on Cloche 44 read cloche/44/. Optional: Bazaar 0.9
+          # needs libdex >= 1.2, which Fedora 44 lacks (1.1), so cloche/44 keeps the last 0.8 build.
           - name:     fedora-44
             distro:   fedora
             version:  "44"
             image:    fedora:44
             setup:    ""
-            optional: false
+            optional: true
 
     runs-on: ubuntu-latest
     container:
