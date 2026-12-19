@@ -24,7 +24,7 @@ Sources live under [`sources/<package>/`](sources), spec files under [`specs/`](
 ## Build & Publish
 
 RPMs are built in CI (`.github/workflows/`) whenever `sources/**` or `specs/**` change, matrixed
-across `fedora-44` and `centos-stream-10` targets to match the two base images used across the
+across `fedora-45`, `fedora-44` and `centos-stream-10` targets to match the base images used across the
 Cloche family. Built RPMs are GPG-signed, indexed with `createrepo_c`, and pushed to the `gh-pages`
 branch, split by target:
 

@@ -52,19 +52,20 @@ jobs:
           # soname, so a Fedora Plasma bump (e.g. 6.7 -> 6.8 dropped
           # libPlasma.so.7) leaves the published RPM uninstallable even with
           # no upstream AppGrid release. Track the libplasma it was built
-          # against and rebuild when Fedora's changes.
-          LIBPLASMA=$(docker run --rm fedora:44 \
+          # against and rebuild when Fedora's changes. Tracked on the current
+          # Fedora (45); the Fedora 44 build rides along and gets the same tag.
+          LIBPLASMA=$(docker run --rm fedora:45 \
             dnf repoquery -q --latest-limit 1 --arch x86_64 --qf '%{version}\n' libplasma \
             | tail -n1)
           if [ -z "$LIBPLASMA" ]; then
-            echo "Failed to query Fedora 44 libplasma version" >&2
+            echo "Failed to query Fedora 45 libplasma version" >&2
             exit 1
           fi
 
           STORED=$(cat versions/appgrid 2>/dev/null || echo "")
           STORED_LP=$(cat versions/appgrid-libplasma 2>/dev/null || echo "")
           echo "Upstream: $VERSION  |  Stored: ${STORED:-<none>}"
-          echo "libplasma (F44): $LIBPLASMA  |  Stored: ${STORED_LP:-<none>}"
+          echo "libplasma (F45): $LIBPLASMA  |  Stored: ${STORED_LP:-<none>}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "libplasma=$LIBPLASMA" >> "$GITHUB_OUTPUT"
 
@@ -84,6 +85,11 @@ jobs:
       fail-fast: false
       matrix:
         target:
+          - name:     fedora-45
+            image:    fedora:45
+            setup:    ""
+            optional: false
+          # Fedora 44 stays while machines still on Cloche 44 read cloche/44/
           - name:     fedora-44
             image:    fedora:44
             setup:    ""
@@ -214,6 +220,7 @@ jobs:
       - name: Organise RPMs into repo tree
         run: |
           declare -A TARGET_PATHS
+          TARGET_PATHS["rpms-fedora-45"]="cloche/45/x86_64"
           TARGET_PATHS["rpms-fedora-44"]="cloche/44/x86_64"
           TARGET_PATHS["rpms-centos-stream-10"]="cloche-pro/10/x86_64"
 

@@ -66,6 +66,13 @@ jobs:
       fail-fast: false
       matrix:
         target:
+          - name:     fedora-45
+            distro:   fedora
+            version:  "45"
+            image:    fedora:45
+            setup:    ""
+            optional: false
+          # Fedora 44 stays while machines still on Cloche 44 read cloche/44/
           - name:     fedora-44
             distro:   fedora
             version:  "44"
@@ -193,6 +200,7 @@ jobs:
       - name: Organise RPMs into repo tree
         run: |
           declare -A TARGET_PATHS
+          TARGET_PATHS["rpms-fedora-45"]="cloche/45/x86_64"
           TARGET_PATHS["rpms-fedora-44"]="cloche/44/x86_64"
           TARGET_PATHS["rpms-centos-stream-10"]="cloche-pro/10/x86_64"
 

@@ -1,5 +1,5 @@
 Name:           cloche-common
-Version:        44.0
+Version:        45.0
 Release:        %{?build_timestamp}%{!?build_timestamp:1}%{?dist}
 Summary:        Core identity and configuration for Cloche
 License:        Apache-2.0
