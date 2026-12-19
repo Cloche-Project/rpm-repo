@@ -1,0 +1,59 @@
+# Cloche defaults for Cinnamon. The look follows the Cloche Plasma desktop (cloche-kde-defaults): one
+# bottom panel with the Cloche menu on the left, pinned apps next to it and the tray, clock and a corner
+# "show desktop" on the right; dark theme with the teal accent (Mint-Y-Dark-Aqua is Breeze Dark's
+# closest match); Red Hat Text and Red Hat Mono; the Cloche-Default wallpaper.
+# Loaded after Fedora's 10_cinnamon-*.gschema.override, so these win. Users can change all of it.
+# Applet options (menu animation, the Cloche menu icon, pinned apps) are not gsettings: they live in
+# each applet's settings-schema.json, see /usr/libexec/cloche-cinnamon-spice-defaults.
+
+[org.cinnamon]
+enabled-applets=['panel1:left:0:menu@cinnamon.org', 'panel1:left:1:grouped-window-list@cinnamon.org', 'panel1:right:0:systray@cinnamon.org', 'panel1:right:1:xapp-status@cinnamon.org', 'panel1:right:2:notifications@cinnamon.org', 'panel1:right:3:printers@cinnamon.org', 'panel1:right:4:removable-drives@cinnamon.org', 'panel1:right:5:keyboard@cinnamon.org', 'panel1:right:6:network@cinnamon.org', 'panel1:right:7:sound@cinnamon.org', 'panel1:right:8:power@cinnamon.org', 'panel1:right:9:calendar@cinnamon.org', 'panel1:right:10:cornerbar@cinnamon.org']
+panels-enabled=['1:0:bottom']
+panels-height=['1:44']
+panel-zone-icon-sizes='[{"panelId": 1, "left": 0, "center": 0, "right": 24}]'
+panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 28, "center": 28, "right": 18}]'
+app-menu-label=''
+number-workspaces=1
+startup-animation=true
+desktop-effects=true
+desktop-effects-workspace=true
+desktop-effects-on-menus=true
+desktop-effects-on-dialogs=true
+desktop-effects-change-size=true
+enable-vfade=true
+
+[org.cinnamon.theme]
+name='Mint-Y-Dark-Aqua'
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Mint-Y-Dark-Aqua'
+icon-theme='Mint-Y-Aqua'
+cursor-theme='Adwaita'
+font-name='Red Hat Text 10'
+enable-animations=true
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Mint-Y-Dark-Aqua'
+titlebar-font='Red Hat Text Bold 10'
+titlebar-uses-system-font=false
+
+[org.gnome.desktop.interface]
+monospace-font-name='Red Hat Mono 10'
+document-font-name='Red Hat Text 10'
+color-scheme='prefer-dark'
+
+[org.x.apps.portal]
+color-scheme='prefer-dark'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/wallpapers/Cloche-Default/contents/images/3840x2025-dark.webp'
+picture-options='zoom'
+
+[x.dm.slick-greeter]
+background='/usr/share/wallpapers/Cloche-Default/contents/images/3840x2025-dark.webp'
+background-color='#000000'
+cursor-theme-name='Adwaita'
+font-name='Red Hat Text 11'
+logo=''
+theme-name='Mint-Y-Dark-Aqua'
+icon-theme-name='Mint-Y-Aqua'

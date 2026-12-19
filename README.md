@@ -14,6 +14,7 @@ from during their build.
 | [`cloche-common`](specs/cloche-common.spec) | Core identity and configuration for Cloche, independent of desktop environment. | `cloche-standard`, `cloche-xe` |
 | [`cloche-gnome-defaults`](specs/cloche-gnome-defaults.spec) | GNOME defaults and dconf settings for Cloche (extensions, theming, wallpapers, Red Hat fonts). | `cloche-standard`, `cloche-xe`, `cloche-pro-workstation` (GNOME) |
 | [`cloche-kde-defaults`](specs/cloche-kde-defaults.spec) | KDE Plasma defaults and Konsole configuration for Cloche. | `cloche-standard`, `cloche-xe`, `cloche-pro-workstation` (Plasma) |
+| [`cloche-cinnamon-defaults`](specs/cloche-cinnamon-defaults.spec) | Cinnamon defaults for Cloche, styled after the Plasma desktop (panel, theme, fonts, wallpaper, Slick login screen, Wayland session), with Cinnamon's disabled animations turned on. | `cloche-standard` (Cinnamon) |
 | [`cloche-wallpapers-1`](specs/cloche-wallpapers-1.spec) | Cloche Collection 1 wallpapers. Pulled in transitively by both defaults packages. | all desktop variants |
 | [`bazaar`](specs/bazaar.spec) | Third-party GNOME app store with Flatpak/Flathub support, packaged for convenience. | opt-in |
 

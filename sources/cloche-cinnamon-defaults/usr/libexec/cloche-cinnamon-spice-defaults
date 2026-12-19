@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""Set Cloche's defaults for Cinnamon's own applets.
+
+Applet options are not gsettings: each applet ships a settings-schema.json with a "default" per option,
+and Cinnamon copies those into ~/.config/cinnamon/spices/ the first time a user runs the applet. Changing
+the defaults here therefore affects new users (and options a user never touched), never a choice a
+user made. Run by cloche-cinnamon-defaults' RPM trigger whenever cinnamon is installed or updated, since
+an update replaces these files. Idempotent; an applet or option that no longer exists is skipped.
+"""
+import json
+import sys
+from pathlib import Path
+
+APPLETS = Path("/usr/share/cinnamon/applets")
+CLOCHE_ICON = "/usr/share/icons/breeze/places/cloche-symbolic-current.svg"
+
+DEFAULTS = {
+    "menu@cinnamon.org": {
+        # Off upstream.
+        "enable-animation": True,
+        # The Cloche mark instead of the Cinnamon one, no "Menu" label: like the Plasma launcher.
+        "menu-custom": True,
+        "menu-icon": CLOCHE_ICON,
+        "menu-label": "",
+    },
+    "grouped-window-list@cinnamon.org": {
+        # Off upstream.
+        "animate-thumbnails": True,
+        # Same pinned apps as the Plasma panel: files, Bazaar, Firefox, terminal.
+        "pinned-apps": [
+            "nemo.desktop",
+            "io.github.kolunmi.Bazaar.desktop",
+            "org.mozilla.firefox.desktop",
+            "org.gnome.Terminal.desktop",
+        ],
+    },
+    # Blur behind the windows when peeking at the desktop. Off upstream.
+    "show-desktop@cinnamon.org": {"peek-blur": True},
+    "cornerbar@cinnamon.org": {"peek-blur": True},
+}
+
+
+def main() -> int:
+    for applet, options in DEFAULTS.items():
+        path = APPLETS / applet / "settings-schema.json"
+        if not path.is_file():
+            print(f"cloche-cinnamon-spice-defaults: {applet} not installed, skipped", file=sys.stderr)
+            continue
+        schema = json.loads(path.read_text())
+        changed = False
+        for key, value in options.items():
+            entry = schema.get(key)
+            if not isinstance(entry, dict) or "default" not in entry:
+                print(f"cloche-cinnamon-spice-defaults: {applet} has no option {key}, skipped", file=sys.stderr)
+                continue
+            if entry["default"] != value:
+                entry["default"] = value
+                changed = True
+        if changed:
+            path.write_text(json.dumps(schema, indent=4, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
