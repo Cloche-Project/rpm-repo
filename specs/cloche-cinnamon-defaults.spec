@@ -28,12 +28,13 @@ animations Cinnamon ships disabled (menu, window thumbnails, blur when peeking a
 %setup -q
 
 %install
-install -Dm644 usr/share/glib-2.0/schemas/90_cloche-cinnamon.gschema.override \
-    %{buildroot}%{_datadir}/glib-2.0/schemas/90_cloche-cinnamon.gschema.override
+install -Dm644 usr/share/glib-2.0/schemas/zz_cloche-cinnamon.gschema.override \
+    %{buildroot}%{_datadir}/glib-2.0/schemas/zz_cloche-cinnamon.gschema.override
 install -Dm755 usr/libexec/cloche-cinnamon-spice-defaults \
     %{buildroot}%{_libexecdir}/cloche-cinnamon-spice-defaults
 install -Dm644 etc/lightdm/lightdm.conf.d/50-cloche-cinnamon.conf \
     %{buildroot}%{_sysconfdir}/lightdm/lightdm.conf.d/50-cloche-cinnamon.conf
+install -Dm644 usr/lib/tmpfiles.d/cloche-lightdm.conf %{buildroot}%{_prefix}/lib/tmpfiles.d/cloche-lightdm.conf
 
 # Applet defaults live in files owned by cinnamon: reapply whenever cinnamon is installed or updated.
 %triggerin -- cinnamon
@@ -46,6 +47,7 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &>/dev/null || :
 glib-compile-schemas %{_datadir}/glib-2.0/schemas &>/dev/null || :
 
 %files
-%{_datadir}/glib-2.0/schemas/90_cloche-cinnamon.gschema.override
+%{_datadir}/glib-2.0/schemas/zz_cloche-cinnamon.gschema.override
 %{_libexecdir}/cloche-cinnamon-spice-defaults
 %config(noreplace) %{_sysconfdir}/lightdm/lightdm.conf.d/50-cloche-cinnamon.conf
+%{_prefix}/lib/tmpfiles.d/cloche-lightdm.conf

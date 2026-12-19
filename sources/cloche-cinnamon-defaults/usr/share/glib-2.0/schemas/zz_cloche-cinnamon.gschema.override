@@ -2,7 +2,8 @@
 # bottom panel with the Cloche menu on the left, pinned apps next to it and the tray, clock and a corner
 # "show desktop" on the right; dark theme with the teal accent (Mint-Y-Dark-Aqua is Breeze Dark's
 # closest match); Red Hat Text and Red Hat Mono; the Cloche-Default wallpaper.
-# Loaded after Fedora's 10_cinnamon-*.gschema.override, so these win. Users can change all of it.
+# Overrides load in name order and the last one wins: the zz_ prefix puts this file after Fedora's
+# (10_cinnamon-*, nemo-fedora, org.gnome.Terminal), so these win. Users can change all of it.
 # Applet options (menu animation, the Cloche menu icon, pinned apps) are not gsettings: they live in
 # each applet's settings-schema.json, see /usr/libexec/cloche-cinnamon-spice-defaults.
 
@@ -13,6 +14,9 @@ panels-height=['1:44']
 panel-zone-icon-sizes='[{"panelId": 1, "left": 0, "center": 0, "right": 24}]'
 panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 28, "center": 28, "right": 18}]'
 app-menu-label=''
+# Menu favorites: Fedora's list has dnfdragora (not installed, and no use on an atomic system) and
+# Velocitty; these match the panel's pinned apps.
+favorite-apps=['org.mozilla.firefox.desktop', 'io.github.kolunmi.Bazaar.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'cinnamon-settings.desktop']
 number-workspaces=1
 startup-animation=true
 desktop-effects=true
@@ -48,6 +52,14 @@ color-scheme='prefer-dark'
 [org.cinnamon.desktop.background]
 picture-uri='file:///usr/share/wallpapers/Cloche-Default/contents/images/3840x2025-dark.webp'
 picture-options='zoom'
+
+# A clean desktop, like the Cloche Plasma one: no Computer/Home/Trash icons. Files saved to
+# ~/Desktop still show.
+[org.nemo.desktop]
+computer-icon-visible=false
+home-icon-visible=false
+trash-icon-visible=false
+font='Red Hat Text 10'
 
 [x.dm.slick-greeter]
 background='/usr/share/wallpapers/Cloche-Default/contents/images/3840x2025-dark.webp'
