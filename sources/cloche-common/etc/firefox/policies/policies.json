@@ -1,0 +1,17 @@
+{
+  "policies": {
+    "Homepage": {
+      "URL": "about:home",
+      "Locked": false
+    },
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "Preferences": {
+      "browser.newtabpage.pinned": {
+        "Value": "[]",
+        "Status": "default"
+      }
+    }
+  }
+}

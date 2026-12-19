@@ -27,6 +27,10 @@ install -Dm755 etc/profile.d/cloche-welcome.sh \
     %{buildroot}/etc/profile.d/cloche-welcome.sh
 install -Dm644 usr/share/cloche/logo.txt \
     %{buildroot}/usr/share/cloche/logo.txt
+# Firefox policy: Firefox's own home page, no distro bookmarks/start page/welcome page. The Fedora
+# and CentOS builds point these at start.fedoraproject.org, centos.org or a missing local file.
+install -Dm644 etc/firefox/policies/policies.json \
+    %{buildroot}/etc/firefox/policies/policies.json
 
 %post
 # 
@@ -42,3 +46,6 @@ fi
 /etc/profile.d/cloche-fetch.sh
 /etc/profile.d/cloche-welcome.sh
 /usr/share/cloche/logo.txt
+%dir /etc/firefox
+%dir /etc/firefox/policies
+%config(noreplace) /etc/firefox/policies/policies.json

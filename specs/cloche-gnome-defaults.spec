@@ -15,6 +15,7 @@ Requires:       python3-gobject-base
 Requires:       gnome-shell-extension-dash-to-panel
 Requires:       gnome-shell-extension-dash-to-dock
 Requires:       cloche-wallpapers-1
+Requires:       cloche-common
 Requires:       gnome-shell-extension-blur-my-shell
 Requires:       gnome-shell-extension-caffeine
 Requires:       redhat-text-fonts
